@@ -1,13 +1,23 @@
 name: CI
 
+# Draft PRs skip CI: pull_request jobs are guarded to run only when
+# github.event.pull_request.draft == false. Agents run local verification
+# before marking a PR ready; pushing the ready commit synchronizes and runs CI.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [ master ]
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scan_ruby:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
@@ -25,7 +35,9 @@ jobs:
         run: bin/bundler-audit
       
   scan_js:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
@@ -40,7 +52,9 @@ jobs:
         run: bin/importmap audit
 
   lint:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
       HK_PKL_BACKEND: pklr
@@ -72,7 +86,9 @@ jobs:
         run: hk check --all
 
   test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     # services:
     #  redis:
@@ -100,7 +116,9 @@ jobs:
         run: bin/rails db:test:prepare test
 
   system-test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     # services:
     #  redis:
